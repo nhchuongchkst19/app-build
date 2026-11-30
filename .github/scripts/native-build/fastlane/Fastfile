@@ -1,0 +1,28 @@
+require 'json'
+lane :native_submit do
+  inputs = JSON.parse(File.read(ENV.fetch('GITHUB_EVENT_PATH'))).fetch('inputs')
+  delivery = File.join(ENV.fetch('RUNNER_TEMP'), 'native-delivery')
+  auth = JSON.parse(ENV.fetch('SUBMIT_JSON'))
+  if ENV.fetch('NATIVE_PLATFORM') == 'ios'
+    upload_to_testflight(
+      api_key: { key_id: auth['key_id'] || auth.fetch('keyId'), issuer_id: auth['issuer_id'] || auth['issuerId'], key: auth.fetch('key'), in_house: false },
+      app_identifier: inputs.fetch('app_id'), ipa: File.join(delivery, 'app.ipa'),
+      skip_submission: true, distribute_external: false, submit_beta_review: false,
+      skip_waiting_for_build_processing: false, wait_processing_timeout_duration: 1200
+    )
+  else
+    upload_to_play_store(
+      json_key_data: JSON.generate(auth), package_name: inputs.fetch('app_id'),
+      aab: File.join(delivery, 'app.aab'), track: 'internal', release_status: 'draft',
+      changes_not_sent_for_review: true, rescue_changes_not_sent_for_review: false,
+      skip_upload_apk: true, skip_upload_metadata: true, skip_upload_images: true,
+      skip_upload_screenshots: true, skip_upload_changelogs: true
+    )
+  end
+  receipt_path = File.join(delivery, 'receipt.json')
+  receipt = JSON.parse(File.read(receipt_path))
+  receipt['submitted'] = true
+  receipt['sentForReview'] = false
+  receipt['destination'] = ENV['NATIVE_PLATFORM'] == 'ios' ? 'testflight-upload-processed' : 'google-play-internal-draft'
+  File.write(receipt_path, JSON.pretty_generate(receipt))
+end

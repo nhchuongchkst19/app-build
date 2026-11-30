@@ -1,0 +1,25 @@
+import groovy.json.JsonSlurper
+// Loaded from the trusted builder checkout; no credentials in Gradle arguments.
+gradle.beforeProject { p ->
+    if (p.path == System.getenv('NATIVE_MODULE')) {
+        p.pluginManager.withPlugin('com.android.application') {
+            p.extensions.getByName('androidComponents').finalizeDsl { android ->
+                def file = new File(System.getenv('NATIVE_MANIFEST'))
+                def m = new JsonSlurper().parse(file)
+                def signing = android.signingConfigs.maybeCreate('nativeVault')
+                signing.storeFile = new File(file.parentFile, m.files.find { it.role == 'keystore' }.path)
+                signing.storePassword = m.secrets.storePassword
+                signing.keyAlias = m.secrets.keyAlias
+                signing.keyPassword = m.secrets.keyPassword
+                android.buildTypes.getByName('release').signingConfig = signing
+                android.defaultConfig.versionCode = Integer.parseInt(System.getenv('NATIVE_BUILD'))
+                if (android.defaultConfig.applicationId != System.getenv('NATIVE_APP_ID')) {
+                    throw new GradleException('Application ID does not match requested Vault app')
+                }
+                if (!android.productFlavors.isEmpty()) {
+                    throw new GradleException('Native workflow v1 supports projects without product flavors')
+                }
+            }
+        }
+    }
+}

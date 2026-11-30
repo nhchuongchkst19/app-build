@@ -1,0 +1,211 @@
+name: Native Android
+run-name: Native Android | ${{ inputs.repo }} | ${{ inputs.build_number }} | ${{ inputs.artifact }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Source repository (owner/repo)
+        type: string
+        required: true
+      app_ref:
+        description: Immutable source commit SHA (40 hex characters)
+        type: string
+        required: true
+      app_id:
+        description: Bundle identifier / package name matching Vault credentials
+        type: string
+        required: true
+      project_path:
+        description: Native project directory relative to source checkout
+        type: string
+        required: true
+        default: android
+      build_number:
+        description: New positive build number / Android versionCode
+        type: string
+        required: true
+      artifact:
+        description: Result (uploads in this public repo are publicly downloadable)
+        type: choice
+        required: true
+        default: upload
+        options: [none, upload, submit]
+      vault_url:
+        description: Temporary https://NAME.trycloudflare.com base URL
+        type: string
+        required: true
+      vault_token:
+        description: One-session token (input is not a secret; fixed header secret also required)
+        type: string
+        required: true
+      vault_version:
+        description: Immutable Vault credential version
+        type: string
+        required: true
+      vault_profile:
+        description: Vault credential profile name
+        type: string
+        required: true
+        default: production
+      vault_protocol:
+        description: Session protocol (dispatch helper fills this)
+        type: choice
+        required: true
+        default: '2'
+        options: ['2', '1']
+      submit_source:
+        description: Source of store authentication; Vault needs serve --with-submit
+        type: choice
+        required: true
+        default: vault
+        options: [vault, github-secret]
+      submit_secret:
+        description: Name of repository secret containing store API credentials
+        type: string
+        required: true
+        default: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+      module:
+        description: Application Gradle module (no leading colon; no product flavors)
+        type: string
+        required: true
+        default: app
+      package_type:
+        description: Play submit requires aab
+        type: choice
+        required: true
+        default: aab
+        options: [aab, apk]
+      java_version:
+        description: Java version required by the project AGP/Gradle
+        type: choice
+        required: true
+        default: '17'
+        options: ['17', '21']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-android-${{ inputs.repo }}-${{ inputs.app_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NATIVE_PLATFORM: android
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_HIDE_CHANGELOG: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: builder
+          persist-credentials: false
+
+      - name: Validate inputs and submit prerequisites
+        env:
+          SUBMIT_JSON: ${{ inputs.artifact == 'submit' && inputs.submit_source == 'github-secret' && secrets[inputs.submit_secret] || '' }}
+        run: python3 builder/.github/scripts/native-build/build.py preflight
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+
+      # Download before app dependencies/toolchains so the local 15-minute tunnel can close early.
+      - name: Download encrypted signing bundle
+        env:
+          VAULT_ACCESS_TOKEN: ${{ secrets.VAULT_ACCESS_TOKEN }}
+        run: node builder/.github/scripts/native-build/vault-receiver.mjs fetch
+
+      - name: Checkout native application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.app_ref }}
+          token: ${{ secrets.GH_TOKEN }}
+          path: app
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+
+      - name: Prepare isolated Gradle directory and bundle validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/native-gradle" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2             https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar             --output "$RUNNER_TEMP/bundletool.jar"
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+
+      - name: Set up Ruby for store upload
+        if: inputs.artifact == 'submit'
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
+
+      - name: Install pinned store uploader
+        if: inputs.artifact == 'submit'
+        run: gem install fastlane --version 2.242.0 --no-document
+
+      - name: Decrypt and validate signing bundle
+        env:
+          VAULT_DECRYPT_PRIVATE_KEY: ${{ secrets.VAULT_DECRYPT_PRIVATE_KEY }}
+        run: node builder/.github/scripts/native-build/vault-receiver.mjs unpack
+
+      - name: Build and verify signed application
+        run: python3 builder/.github/scripts/native-build/build.py build
+
+      - name: Remove signing material before publishing
+        if: always()
+        run: python3 builder/.github/scripts/native-build/build.py cleanup-signing
+
+      - name: Decrypt submit credentials only when needed
+        if: success() && inputs.artifact == 'submit' && inputs.submit_source == 'vault'
+        env:
+          VAULT_DECRYPT_PRIVATE_KEY: ${{ secrets.VAULT_DECRYPT_PRIVATE_KEY }}
+        run: node builder/.github/scripts/native-build/vault-receiver.mjs unpack-submit
+
+      - name: Submit to store
+        if: success() && inputs.artifact == 'submit'
+        env:
+          SUBMIT_JSON: ${{ inputs.submit_source == 'github-secret' && secrets[inputs.submit_secret] || '' }}
+        run: python3 builder/.github/scripts/native-build/build.py submit
+
+      - name: Upload signed artifact
+        if: success() && inputs.artifact == 'upload'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: native-android-${{ inputs.build_number }}
+          path: |
+            ${{ runner.temp }}/native-delivery/app.${{ inputs.package_type }}
+            ${{ runner.temp }}/native-delivery/receipt.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload store receipt
+        if: success() && inputs.artifact == 'submit'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: native-android-submit-${{ inputs.build_number }}
+          path: ${{ runner.temp }}/native-delivery/receipt.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Final cleanup
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          python3 builder/.github/scripts/native-build/build.py cleanup
+          cleanup_status=$?
+          rm -rf "$RUNNER_TEMP/native-delivery" "$RUNNER_TEMP/native-gradle" "$RUNNER_TEMP/bundletool.jar" "$GITHUB_WORKSPACE/app"
+          exit "$cleanup_status"
