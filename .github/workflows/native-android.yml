@@ -12,13 +12,13 @@ on:
         type: string
         required: true
       vault_url:
-        description: Temporary Vault tunnel URL
+        description: Temporary Vault URL (omit together with token for unsigned builds)
         type: string
-        required: true
+        required: false
       vault_token:
-        description: Temporary download token (not a secret input)
+        description: Temporary download token (omit together with URL for unsigned builds)
         type: string
-        required: true
+        required: false
       build_script_path:
         description: Bash script path relative to application repo root
         type: string
@@ -47,6 +47,7 @@ jobs:
         with:
           node-version: '24'
       - name: Download credentials and request tunnel close
+        if: inputs.vault_url != ''
         env:
           VAULT_ACCESS_TOKEN: ${{ secrets.VAULT_ACCESS_TOKEN }}
         run: node builder/.github/scripts/native-build/vault-receiver.mjs fetch-script
@@ -65,11 +66,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Ruby for repository Fastlane scripts
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
       - name: Decrypt signing and optional submit credentials
+        if: inputs.vault_url != ''
         env:
           VAULT_DECRYPT_PRIVATE_KEY: ${{ secrets.VAULT_DECRYPT_PRIVATE_KEY }}
         run: node builder/.github/scripts/native-build/vault-receiver.mjs unpack-script
       - name: Run application build and submit script
+        env:
+          LOADLYIO_TOKEN: ${{ secrets.LOADLYIO_TOKEN }}
         run: python3 builder/.github/scripts/native-build/script.py run
       - name: Remove credentials and temporary build data
         if: always()

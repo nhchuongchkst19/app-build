@@ -6,12 +6,12 @@ shared access-key input. Trusted repo code can read decrypted credentials.
 
 ## Inputs
 
-Exactly five required inputs, none defaulted:
+Five input names; repo/app_ref/build_script_path required, Vault URL/token optional together for unsigned builds:
 
 - `repo`: full owner/repository.
 - `app_ref`: immutable 40-character source commit SHA.
-- `vault_url`: temporary HTTPS trycloudflare.com URL.
-- `vault_token`: temporary download token; inputs are not secret storage.
+- `vault_url`: temporary HTTPS trycloudflare.com URL; omit with token for unsigned builds.
+- `vault_token`: temporary download token; omit with URL for unsigned builds.
 - `build_script_path`: Bash file relative to the application repo root. Absolute
   paths, traversal and symlinks escaping the checkout are rejected. This is a file
   path, not shell command text. The coordinator runs `bash -- <resolved file>` from
@@ -46,7 +46,7 @@ against the authenticated encrypted package. Missing/mismatching identity fails 
    before stopping the tunnel. No second download is needed for submit.
 3. Checkout the pinned source; validate script path.
 4. Prepare the base toolchain: installed Xcode on iOS; Temurin Java 17 on Android.
-   Node 24 and Bash are available. Additional project-specific tools/dependencies
+   Ruby 3.3/Bundler, Node 24 and Bash are available. Additional project-specific tools/dependencies
    are the script's responsibility; they are not globally inferred or installed.
 5. Decrypt signing and optional submit data using step-scoped
    `VAULT_DECRYPT_PRIVATE_KEY`; check identity and publish `CREDENTIALS_DIR`.
@@ -135,3 +135,18 @@ pnpm test
 
 Run `python3 -m unittest discover -s .github/scripts/native-build/tests` and actionlint
 for both native workflows. Never test changes with production submit by default.
+
+## Native skill automation update
+
+URL/token may both be blank for simulator/debug/other builds needing no Vault. Partial
+pairs fail validation; no CREDENTIALS_DIR is exposed in unsigned mode, no identity config
+is required for decryption when it is skipped. LOADLYIO_TOKEN is scoped only to the repo
+script step. Ruby3.3/Bundler prepares the base environment for Fastlane templates.
+No workflow submit/upload step was added.
+
+The local skill `/root/.codex/skills/github-build-app-native` includes a one-command
+Python helper (`scripts/build-native.py`), read-only `--check` mode, templates under
+`assets/native-ci`, and detailed adoption instructions in `references/automation.md`.
+The helper checks remote workflow capability before unsigned dispatch; use a builder
+ref containing this automation update. Templates need app-specific config and
+project dependency setup. No store/Loadly upload was run to validate this update.

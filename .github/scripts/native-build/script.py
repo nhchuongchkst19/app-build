@@ -6,8 +6,8 @@ def inputs():
     return json.loads(pathlib.Path(os.environ['GITHUB_EVENT_PATH']).read_text())['inputs']
 
 def validate(i):
-    if set(i) != {'repo','app_ref','vault_url','vault_token','build_script_path'}:
-        raise ValueError('Exactly five workflow inputs are required')
+    if not {'repo','app_ref','build_script_path'} <= set(i) or set(i) - {'repo','app_ref','vault_url','vault_token','build_script_path'}:
+        raise ValueError('Require repo, app_ref and build_script_path; allow only paired Vault URL/token')
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',i['repo']):
         raise ValueError('Invalid repository')
     if not re.fullmatch(r'[a-fA-F0-9]{40}',i['app_ref']):
@@ -15,6 +15,10 @@ def validate(i):
     p=pathlib.PurePosixPath(i['build_script_path'])
     if not i['build_script_path'] or p.is_absolute() or '..' in p.parts or any(c in i['build_script_path'] for c in '\n\r\x00'):
         raise ValueError('Invalid script path')
+    if not i.get('vault_url') and not i.get('vault_token'):
+        return
+    if not i.get('vault_url') or not i.get('vault_token'):
+        raise ValueError('Vault URL and token must be supplied together')
     if not re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com/?',i['vault_url']):
         raise ValueError('Invalid Vault URL')
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,128}',i['vault_token']):
@@ -43,11 +47,13 @@ def main():
     script=script_path(i,root)
     if operation=='check-script': return 0
     if operation!='run': raise ValueError('Unknown operation')
-    credentials=pathlib.Path(os.environ['CREDENTIALS_DIR'])
-    if not (credentials/'manifest.json').is_file(): raise ValueError('Missing credentials')
+    signed=bool(i.get('vault_url'))
+    credentials=pathlib.Path(os.environ.get('CREDENTIALS_DIR','/nonexistent'))
+    if signed and not (credentials/'manifest.json').is_file(): raise ValueError('Missing credentials')
     work=pathlib.Path(os.environ['RUNNER_TEMP'])/'native-script-work'
     work.mkdir(mode=0o700)
     env={k:v for k,v in os.environ.items() if k not in ['VAULT_ACCESS_TOKEN','VAULT_DECRYPT_PRIVATE_KEY','GH_TOKEN','SUBMIT_JSON']}
+    if not signed: env.pop('CREDENTIALS_DIR',None)
     env['BUILD_WORK_DIR']=str(work)
     env['GRADLE_USER_HOME']=str(work/'gradle')
     # Argument array, no shell interpolation; no execute bit required.

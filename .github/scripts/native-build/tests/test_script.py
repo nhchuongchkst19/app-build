@@ -23,3 +23,16 @@ class ScriptContract(unittest.TestCase):
             with patch.dict(os.environ,dict(GITHUB_WORKSPACE=str(root),RUNNER_TEMP=str(temp),CREDENTIALS_DIR=str(cred),GITHUB_EVENT_PATH=str(event),VAULT_ACCESS_TOKEN='fixture-secret')),patch('sys.argv',['script.py','run']):
                 self.assertEqual(m.main(),7)
                 m.cleanup();self.assertFalse(cred.exists());self.assertFalse(app.exists());self.assertFalse((temp/'native-script-work').exists())
+    def test_optional_credentials_pair_and_unsigned_environment(self):
+        i=dict(repo='owner/app',app_ref='a'*40,build_script_path='sim.sh')
+        m.validate(i)
+        m.validate(dict(i,vault_url='',vault_token=''))
+        for fields in [dict(vault_url='https://fixture.trycloudflare.com'),dict(vault_token='t'*43)]:
+            with self.assertRaises(ValueError):m.validate(dict(i,**fields))
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);app=root/'app';app.mkdir();temp=root/'temp';temp.mkdir()
+            (app/'sim.sh').write_text('test -z "${CREDENTIALS_DIR:-}" || exit 91\ntest "$LOADLYIO_TOKEN" = fixture-loadly || exit 92\nexit 0\n')
+            event=root/'event.json';event.write_text(json.dumps(dict(inputs=i)))
+            with patch.dict(os.environ,dict(GITHUB_WORKSPACE=str(root),RUNNER_TEMP=str(temp),GITHUB_EVENT_PATH=str(event),CREDENTIALS_DIR='/stale',LOADLYIO_TOKEN='fixture-loadly')),patch('sys.argv',['script.py','run']):
+                self.assertEqual(m.main(),0)
+                m.cleanup();self.assertFalse(app.exists())
