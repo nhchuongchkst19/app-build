@@ -65,6 +65,10 @@ on:
         type: string
         required: true
         default: APP_STORE_CONNECT_API_KEY_JSON
+      marketing_version:
+        description: Optional new CFBundleShortVersionString for an already released version
+        type: string
+        required: false
       scheme:
         description: Shared Xcode scheme
         type: string

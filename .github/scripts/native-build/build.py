@@ -26,6 +26,7 @@ def validate(i, platform):
     check(i.get('artifact') in ('none','upload','submit'), 'Invalid artifact mode')
     check(not pathlib.Path(i['project_path']).is_absolute() and '..' not in pathlib.Path(i['project_path']).parts, 'Invalid project path')
     if platform == 'ios':
+        if i.get('marketing_version'): check(re.fullmatch(r'[0-9]+(?:\.[0-9]+){1,2}',i['marketing_version']), 'Invalid marketing version')
         check(re.fullmatch(r'[A-Za-z0-9_. -]{1,100}',i['scheme']) and not i['scheme'].startswith('-'), 'Invalid scheme')
         check(i['export_method'] in ('app-store-connect','ad-hoc','development'), 'Invalid export method')
         check(i['artifact'] != 'submit' or i['export_method'] == 'app-store-connect', 'TestFlight requires App Store credentials')
@@ -88,13 +89,14 @@ def ios(i, project, temp, credentials, manifest, output):
     selector = '-workspace' if container.suffix == '.xcworkspace' else '-project'
     archive = temp/'archive.xcarchive'
     print('Archiving signed iOS application (build output kept private).',flush=True)
-    run(['xcodebuild',selector,container,'-scheme',i['scheme'],'-configuration','Release','-destination','generic/platform=iOS','-archivePath',archive,'-derivedDataPath',temp/'DerivedData','archive','CODE_SIGN_STYLE=Manual',f'DEVELOPMENT_TEAM={team}',f'CODE_SIGN_IDENTITY={matching[0]}',f"PROVISIONING_PROFILE_SPECIFIER={profile['UUID']}",f"CURRENT_PROJECT_VERSION={i['build_number']}",'-quiet'],cwd=project)
+    run(['xcodebuild',selector,container,'-scheme',i['scheme'],'-configuration','Release','-destination','generic/platform=iOS','-archivePath',archive,'-derivedDataPath',temp/'DerivedData','archive','CODE_SIGN_STYLE=Manual',f'DEVELOPMENT_TEAM={team}',f'CODE_SIGN_IDENTITY={matching[0]}',f"PROVISIONING_PROFILE_SPECIFIER={profile['UUID']}",f"CURRENT_PROJECT_VERSION={i['build_number']}",*([f"MARKETING_VERSION={i['marketing_version']}"] if i.get('marketing_version') else []),'-quiet'],cwd=project)
     apps = list((archive/'Products/Applications').glob('*.app'))
     check(len(apps)==1, 'Expected one archived application')
     check(not list(apps[0].rglob('*.appex')) and not list((apps[0]/'Watch').glob('*.app')), 'Extensions/watch targets require multiple profiles; unsupported by vault v1')
     run(['codesign','--verify','--deep','--strict',apps[0]])
     info = plistlib.loads((apps[0]/'Info.plist').read_bytes())
     check(info['CFBundleIdentifier']==i['app_id'] and str(info['CFBundleVersion'])==i['build_number'], 'Archived app ID/build mismatch')
+    if i.get('marketing_version'): check(info['CFBundleShortVersionString']==i['marketing_version'], 'Archived marketing version mismatch')
     options={'method':i['export_method'],'destination':'export','signingStyle':'manual','teamID':team,'signingCertificate':matching[0],'provisioningProfiles':{i['app_id']:profile['UUID']},'manageAppVersionAndBuildNumber':False,'stripSwiftSymbols':True}
     write(temp/'ExportOptions.plist',plistlib.dumps(options))
     run(['xcodebuild','-exportArchive','-archivePath',archive,'-exportPath',temp/'export','-exportOptionsPlist',temp/'ExportOptions.plist','-quiet'])
