@@ -27,6 +27,10 @@ var __commonJS = (cb, mod) => function __require2() {
     throw mod = 0, e;
   }
 };
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
@@ -423,7 +427,7 @@ var require_dist = __commonJS({
 // node_modules/.pnpm/yazl@3.3.1/node_modules/yazl/index.js
 var require_yazl = __commonJS({
   "node_modules/.pnpm/yazl@3.3.1/node_modules/yazl/index.js"(exports) {
-    var fs5 = __require("fs");
+    var fs6 = __require("fs");
     var Transform = __require("stream").Transform;
     var PassThrough = __require("stream").PassThrough;
     var zlib = __require("zlib");
@@ -453,14 +457,14 @@ var require_yazl = __commonJS({
       if (shouldIgnoreAdding(self)) return;
       var entry = new Entry(metadataPath, false, options2);
       self.entries.push(entry);
-      fs5.stat(realPath, function(err, stats) {
+      fs6.stat(realPath, function(err, stats) {
         if (err) return self.emit("error", err);
         if (!stats.isFile()) return self.emit("error", new Error("not a file: " + realPath));
         entry.uncompressedSize = stats.size;
         if (options2.mtime == null) entry.setLastModDate(stats.mtime);
         if (options2.mode == null) entry.setFileAttributesMode(stats.mode);
         entry.setFileDataPumpFunction(function() {
-          var readStream = fs5.createReadStream(realPath);
+          var readStream = fs6.createReadStream(realPath);
           entry.state = Entry.FILE_DATA_IN_PROGRESS;
           readStream.on("error", function(err2) {
             self.emit("error", err2);
@@ -1118,7 +1122,7 @@ var require_pend = __commonJS({
 // node_modules/.pnpm/yauzl@3.4.0/node_modules/yauzl/fd-slicer.js
 var require_fd_slicer = __commonJS({
   "node_modules/.pnpm/yauzl@3.4.0/node_modules/yauzl/fd-slicer.js"(exports) {
-    var fs5 = __require("fs");
+    var fs6 = __require("fs");
     var util = __require("util");
     var stream = __require("stream");
     var Readable = stream.Readable;
@@ -1138,7 +1142,7 @@ var require_fd_slicer = __commonJS({
     FdSlicer.prototype.read = function(buffer, offset, length, position, callback) {
       var self = this;
       self.pend.go(function(cb) {
-        fs5.read(self.fd, buffer, offset, length, position, function(err, bytesRead, buffer2) {
+        fs6.read(self.fd, buffer, offset, length, position, function(err, bytesRead, buffer2) {
           cb();
           callback(err, bytesRead, buffer2);
         });
@@ -1155,7 +1159,7 @@ var require_fd_slicer = __commonJS({
       self.refCount -= 1;
       if (self.refCount < 0) throw new Error("invalid unref");
       if (self.refCount > 0) return;
-      fs5.close(self.fd, onCloseDone);
+      fs6.close(self.fd, onCloseDone);
       function onCloseDone(err) {
         if (err) {
           self.emit("error", err);
@@ -1187,7 +1191,7 @@ var require_fd_slicer = __commonJS({
       }
       self.context.pend.go(function(cb) {
         var buffer = Buffer.allocUnsafe(toRead);
-        fs5.read(self.context.fd, buffer, 0, toRead, self.pos, function(err, bytesRead) {
+        fs6.read(self.context.fd, buffer, 0, toRead, self.pos, function(err, bytesRead) {
           if (err) {
             self.destroy(err);
           } else if (bytesRead === 0) {
@@ -1547,7 +1551,7 @@ var require_crc32 = __commonJS({
 // node_modules/.pnpm/yauzl@3.4.0/node_modules/yauzl/index.js
 var require_yauzl = __commonJS({
   "node_modules/.pnpm/yauzl@3.4.0/node_modules/yauzl/index.js"(exports) {
-    var fs5 = __require("fs");
+    var fs6 = __require("fs");
     var zlib = __require("zlib");
     var fd_slicer = require_fd_slicer();
     var util = __require("util");
@@ -1572,9 +1576,9 @@ var require_yauzl = __commonJS({
     exports.Entry = Entry;
     exports.LocalFileHeader = LocalFileHeader;
     exports.RandomAccessReader = RandomAccessReader;
-    function openPromise(path4, options2) {
+    function openPromise(path5, options2) {
       return new Promise((resolve, reject) => {
-        open(path4, { ...options2, lazyEntries: true }, function(err, zipfile) {
+        open(path5, { ...options2, lazyEntries: true }, function(err, zipfile) {
           if (err) return reject(err);
           resolve(zipfile);
         });
@@ -1604,7 +1608,7 @@ var require_yauzl = __commonJS({
         });
       });
     }
-    function open(path4, options2, callback) {
+    function open(path5, options2, callback) {
       if (typeof options2 === "function") {
         callback = options2;
         options2 = null;
@@ -1616,10 +1620,10 @@ var require_yauzl = __commonJS({
       if (options2.validateEntrySizes == null) options2.validateEntrySizes = true;
       if (options2.strictFileNames == null) options2.strictFileNames = false;
       if (callback == null) callback = defaultCallback;
-      fs5.open(path4, "r", function(err, fd) {
+      fs6.open(path5, "r", function(err, fd) {
         if (err) return callback(err);
         fromFd(fd, options2, function(err2, zipfile) {
-          if (err2) fs5.close(fd, defaultCallback);
+          if (err2) fs6.close(fd, defaultCallback);
           callback(err2, zipfile);
         });
       });
@@ -1636,7 +1640,7 @@ var require_yauzl = __commonJS({
       if (options2.validateEntrySizes == null) options2.validateEntrySizes = true;
       if (options2.strictFileNames == null) options2.strictFileNames = false;
       if (callback == null) callback = defaultCallback;
-      fs5.fstat(fd, function(err, stats) {
+      fs6.fstat(fd, function(err, stats) {
         if (err) return callback(err);
         var reader = new fd_slicer.FdSlicer(fd);
         fromRandomAccessReader(reader, stats.size, options2, callback);
@@ -3945,15 +3949,7 @@ var init_transfer = __esm({
   }
 });
 
-// src/runner.ts
-init_transfer();
-import { promises as fs4 } from "node:fs";
-import path3 from "node:path";
-
 // src/client.ts
-init_core();
-init_crypto();
-init_archive();
 async function download(o) {
   const url = new URL(o.url);
   assert(
@@ -4004,16 +4000,181 @@ async function unpack(encrypted, pem, o) {
   await extractZip(zip, o.destination);
   return { destination: o.destination, version: m.version };
 }
+var init_client = __esm({
+  "src/client.ts"() {
+    "use strict";
+    init_core();
+    init_crypto();
+    init_archive();
+  }
+});
+
+// src/script-runner.ts
+var script_runner_exports = {};
+__export(script_runner_exports, {
+  scriptRunner: () => scriptRunner
+});
+import { promises as fs4 } from "node:fs";
+import path3 from "node:path";
+async function scriptRunner(operation, inputs) {
+  const root = path3.join(process.env.RUNNER_TEMP, "native-vault");
+  const expectedPlatform = process.env.NATIVE_PLATFORM;
+  if (operation === "fetch-script") {
+    assert(
+      /^[A-Za-z0-9_-]{32,128}$/.test(inputs.vault_token),
+      "Invalid session token"
+    );
+    console.log(`::add-mask::${inputs.vault_token}`);
+    assert(process.env.VAULT_ACCESS_TOKEN, "Missing access secret");
+    await fs4.mkdir(root, { mode: 448 });
+    const options2 = {
+      url: inputs.vault_url,
+      downloadToken: inputs.vault_token,
+      accessToken: process.env.VAULT_ACCESS_TOKEN
+    };
+    let bytes;
+    for (let n = 0; n < 3; n++) {
+      try {
+        bytes = await download(options2);
+        break;
+      } catch {
+        if (n === 2) throw Error("Download failed");
+        await new Promise((r) => setTimeout(r, 1e3));
+      }
+    }
+    assert(bytes, "Missing download");
+    await writeNew(path3.join(root, "package.jwe"), bytes);
+    const response = await fetch(new URL("/close", inputs.vault_url), {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(15e3),
+      headers: {
+        Authorization: `Bearer ${options2.accessToken}`,
+        "X-Download-Token": options2.downloadToken
+      }
+    });
+    assert(response.status === 204, "Close request failed");
+    console.log("Encrypted package saved; session close acknowledged.");
+    return;
+  }
+  assert(operation === "unpack-script", "Unknown script operation");
+  const data = await readLimited(
+    path3.join(root, "package.jwe"),
+    limits.encrypted,
+    true
+  );
+  const files = await unpackFiles(data);
+  const delivery = JSON.parse(
+    files.get("manifest.json")?.toString() ?? "null"
+  );
+  assert(delivery && delivery.platform === expectedPlatform, "Wrong platform");
+  const appRoot = path3.join(process.env.GITHUB_WORKSPACE, "app");
+  const config = JSON.parse(
+    (await readLimited(path3.join(appRoot, ".app-signing.json"), 65536)).toString()
+  );
+  assert(
+    typeof config[expectedPlatform]?.appIdentifier === "string" && config[expectedPlatform].appIdentifier === delivery.appIdentifier,
+    "App identity mismatch"
+  );
+  const pem = process.env.VAULT_DECRYPT_PRIVATE_KEY;
+  assert(pem, "Missing decrypt secret");
+  const expected = {
+    appIdentifier: config[expectedPlatform].appIdentifier,
+    platform: expectedPlatform,
+    profile: delivery.profile,
+    version: delivery.version
+  };
+  await unpackSigning(data, pem, expected, root, Boolean(delivery.submit));
+  const signingRoot = path3.join(root, "credentials");
+  const signing = validateManifest(
+    JSON.parse(
+      (await fs4.readFile(path3.join(signingRoot, "manifest.json"))).toString()
+    )
+  );
+  const credentialsRoot = path3.join(root, "script-credentials");
+  await fs4.mkdir(credentialsRoot, { mode: 448 });
+  await fs4.rename(signingRoot, path3.join(credentialsRoot, "signing"));
+  await fs4.unlink(path3.join(credentialsRoot, "signing", "manifest.json"));
+  await writeNew(
+    path3.join(credentialsRoot, "signing", "credentials.json"),
+    JSON.stringify(signing.secrets)
+  );
+  const mask = (value) => console.log(
+    `::add-mask::${value.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`
+  );
+  for (const v of Object.values(signing.secrets)) if (v) mask(v);
+  let submit;
+  if (delivery.submit) {
+    const auth = await unpackSubmit(root, pem, expected);
+    await fs4.mkdir(path3.join(credentialsRoot, "submit"), { mode: 448 });
+    await fs4.rename(
+      path3.join(root, "submit.json"),
+      path3.join(credentialsRoot, "submit", "credentials.json")
+    );
+    for (const v of Object.values(auth))
+      if (v) {
+        mask(v);
+        for (const line of v.split("\n")) if (line.length > 16) mask(line);
+      }
+    submit = {
+      credentials: "submit/credentials.json",
+      kind: delivery.submit.kind
+    };
+  }
+  const manifest = {
+    schemaVersion: 1,
+    appIdentifier: signing.appIdentifier,
+    platform: signing.platform,
+    profile: signing.profile,
+    version: signing.version,
+    signing: {
+      credentials: "signing/credentials.json",
+      files: signing.files.map((f) => ({ ...f, path: "signing/" + f.path }))
+    },
+    ...submit ? { submit } : {}
+  };
+  await writeNew(
+    path3.join(credentialsRoot, "manifest.json"),
+    JSON.stringify(manifest, null, 2)
+  );
+  await fs4.unlink(path3.join(root, "package.jwe"));
+  await fs4.rm(path3.join(root, "delivery.json"), { force: true });
+  await fs4.appendFile(
+    process.env.GITHUB_ENV,
+    `CREDENTIALS_DIR=${credentialsRoot}
+`
+  );
+  console.log("Credentials verified and ready for repository script.");
+}
+var init_script_runner = __esm({
+  "src/script-runner.ts"() {
+    "use strict";
+    init_core();
+    init_pack();
+    init_transfer();
+    init_archive();
+    init_client();
+  }
+});
 
 // src/runner.ts
+init_transfer();
+init_client();
 init_core();
+import { promises as fs5 } from "node:fs";
+import path4 from "node:path";
 async function main() {
   process.umask(63);
-  const dir = path3.join(process.env.RUNNER_TEMP, "native-vault");
+  const dir = path4.join(process.env.RUNNER_TEMP, "native-vault");
   const event = JSON.parse(
-    await fs4.readFile(process.env.GITHUB_EVENT_PATH, "utf8")
+    await fs5.readFile(process.env.GITHUB_EVENT_PATH, "utf8")
   );
   const i = event.inputs;
+  if (["fetch-script", "unpack-script"].includes(process.argv[2])) {
+    const { scriptRunner: scriptRunner2 } = await Promise.resolve().then(() => (init_script_runner(), script_runner_exports));
+    await scriptRunner2(process.argv[2], i);
+    return;
+  }
   const expected = {
     appIdentifier: i.app_id,
     platform: process.env.NATIVE_PLATFORM,
@@ -4047,7 +4208,7 @@ async function main() {
     );
     console.log(`::add-mask::${i.vault_token}`);
     assert(process.env.VAULT_ACCESS_TOKEN, "Missing access secret");
-    await fs4.mkdir(dir, { mode: 448 });
+    await fs5.mkdir(dir, { mode: 448 });
     let encrypted;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -4063,14 +4224,14 @@ async function main() {
       }
     }
     assert(encrypted, "Download failed");
-    await writeNew(path3.join(dir, "package.jwe"), encrypted);
+    await writeNew(path4.join(dir, "package.jwe"), encrypted);
     console.log("Encrypted credentials downloaded; local tunnel can close.");
   } else if (process.argv[2] === "unpack") {
     assert(process.env.VAULT_DECRYPT_PRIVATE_KEY, "Missing decrypt secret");
     if (protocol === "2")
       await unpackSigning(
         await readLimited(
-          path3.join(dir, "package.jwe"),
+          path4.join(dir, "package.jwe"),
           limits.encrypted,
           true
         ),
@@ -4083,13 +4244,13 @@ async function main() {
       assert(!wantsSubmit, "Submit requires protocol v2");
       await unpack(
         await readLimited(
-          path3.join(dir, "package.jwe"),
+          path4.join(dir, "package.jwe"),
           limits.encrypted,
           true
         ),
         process.env.VAULT_DECRYPT_PRIVATE_KEY,
         {
-          destination: path3.join(dir, "credentials"),
+          destination: path4.join(dir, "credentials"),
           appIdentifier: i.app_id,
           platform: process.env.NATIVE_PLATFORM,
           profile: i.vault_profile,
@@ -4098,7 +4259,7 @@ async function main() {
       );
     }
     const m = JSON.parse(
-      await fs4.readFile(path3.join(dir, "credentials/manifest.json"), "utf8")
+      await fs5.readFile(path4.join(dir, "credentials/manifest.json"), "utf8")
     );
     for (const value of Object.values(m.secrets)) {
       if (value)
@@ -4106,7 +4267,7 @@ async function main() {
           `::add-mask::${value.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`
         );
     }
-    await fs4.unlink(path3.join(dir, "package.jwe"));
+    await fs5.unlink(path4.join(dir, "package.jwe"));
     console.log("Credential identity and integrity verified.");
   } else throw Error("Unknown operation");
 }

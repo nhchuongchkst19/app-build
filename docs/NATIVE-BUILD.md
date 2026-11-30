@@ -1,182 +1,137 @@
-# Cập nhật Vault v2
+# Native repository-script workflows
 
-Workflow mặc định `vault_protocol=2`, `submit_source=vault`. Chạy local
-`signvault serve --version SIGNING_VERSION --session-file /tmp/session.json --with-submit`
-khi artifact=submit. Build-only bỏ --with-submit. Dispatch helper tự điền protocol từ
-session và từ chối submit nếu phiên không có submit payload.
+`native-ios.yml` (macos-26) and `native-android.yml` (ubuntu-latest) are manual-only
+coordinators. They preserve existing repository access permissions and do not add a
+shared access-key input. Trusted repo code can read decrypted credentials.
 
-Vault map shared submit credential/version theo app/platform/profile. Hai payload
-signing.jwe và submit.jwe tải trong **một ZIP** ở đầu job; tunnel đóng ngay theo grace.
-Chỉ mở signing trước build, cleanup-signing giữ submit ciphertext; bước unpack-submit
-mở submit ngay trước Fastlane. SUBMIT_JSON cho Vault được helper tạo trong env tiến trình
-submit, không qua GITHUB_ENV. Always cleanup cuối xoá cả hai. Không gọi lại máy local.
+## Inputs
 
-`submit_source=github-secret` giữ luồng cũ; input submit_secret chỉ dùng trong chế độ này.
-Protocol1 chỉ được dùng với luồng ký legacy; Vault submit yêu cầu protocol2 và mapping.
-2 Camera production iOS đã map tới apple-sp2435lm6q. Android chưa có service account/mapping;
-serve --with-submit sẽ fail rõ trước khi mở tunnel. Không fallback sang secret khác.
+Exactly five required inputs, none defaulted:
 
-Backup ngoài CI: Drive nguyên cấu trúc, Telegram full ZIP, không mã hoá. Điều này không
-thay mã hoá JWE của luồng cấp credentials cho workflow. Các bước native build/store upload
-vẫn chưa được chạy thật; chỉ tests/lint/helper và migration/backup được kiểm chứng riêng.
+- `repo`: full owner/repository.
+- `app_ref`: immutable 40-character source commit SHA.
+- `vault_url`: temporary HTTPS trycloudflare.com URL.
+- `vault_token`: temporary download token; inputs are not secret storage.
+- `build_script_path`: Bash file relative to the application repo root. Absolute
+  paths, traversal and symlinks escaping the checkout are rejected. This is a file
+  path, not shell command text. The coordinator runs `bash -- <resolved file>` from
+  the app repo root; no executable bit is necessary.
 
-Các mô tả GitHub Secret submit bên dưới chỉ áp dụng khi chọn github-secret.
+There are no version/build number, artifact mode, Vault version/profile/protocol,
+Fastlane or store inputs. The selected script owns build, signing, validation,
+upload, store destination, release/review policy, and version reading from source.
+It returns a nonzero exit code on failure; no automatic submit retry/fallback occurs.
 
----
+## Repository identity
 
-# Native iOS / Android with Signing Vault
-
-Two independent manual workflows: `native-ios.yml` (Swift/Objective-C, macOS 26)
-and `native-android.yml` (Kotlin/Java, Ubuntu). Existing `build.yml` is unchanged.
-Use authenticated `gh`; only trusted maintainers should dispatch trusted immutable source SHAs.
-This is a signed build/publish flow, not an automated UI test session.
-
-## Delivery and secrets
-
-1. Start `signvault serve` locally for **one credential version/platform**.
-2. Dispatch with its temporary URL/token/version. Workflow fetches JWE before installing app dependencies.
-3. The server invalidates the token after finishing the response and closes tunnel/process after 5 seconds.
-4. Runner decrypts just before signing; verifies ZIP hashes and app/platform/profile/version.
-5. Build validates the signed deliverable. Cleanup removes keychain/profile and credential directory before publishing.
-6. Submit or retain only the intended IPA/APK/AAB and redacted receipt; final cleanup removes app checkout and temporary outputs.
-
-Required repository secrets:
-
-| Secret | Use |
-| --- | --- |
-| `GH_TOKEN` | Read the selected source repository; checkout does not persist credentials |
-| `VAULT_ACCESS_TOKEN` | Fixed Bearer header, available only to encrypted download step |
-| `VAULT_DECRYPT_PRIVATE_KEY` | PEM RSA private key, available only to decrypt step |
-| Selected `submit_secret` | App Store Connect or Google Play API authentication, only needed for submit |
-
-`vault_token` and `vault_url` **are workflow inputs, not secrets**. Treat them as public even though token output is masked. Access still requires the fixed header secret; decryption requires the independent RSA key. No tokens in query strings, no redirects. The receiver retries failed downloads up to three times. There is no ACK: if the server sent all bytes but the runner lost them, start a new session.
-
-Default local session TTL is 15 minutes, configurable with `--ttl`; runner queue time consumes that TTL. A queued job can outlive its session. Re-dispatch with a fresh session if it expires; each platform/run requires its own session. `concurrency` queues builds without cancelling an active signed build.
-
-Only GitHub-hosted ephemeral runners are configured. `always()` cleanup cannot run after a VM crash/forced kill; VM disposal is the fallback. Deleting files is not secure erasure on arbitrary persistent hosts. No credentials, encrypted packages, raw build logs, Gradle caches or archives are uploaded. Raw signing/build/submit subprocess output is withheld because tools/plugins can log passwords. Errors identify the failing command; reproduce diagnostics with private tooling when needed.
-
-App build scripts execute on the same machine as signing material. A malicious dependency or source commit can steal it; use only trusted repositories/SHAs/dependencies. Encryption and GitHub masking do not isolate untrusted build code.
-
-`artifact=upload` publishes the binary and receipt as artifacts in this **public** repository (7-day retention). Use `none` when a public binary is unwanted. `submit` uploads only a receipt to Actions; the binary goes to the selected store.
-
-## iOS
-
-Inputs beyond the common fields: `scheme`, `container` relative to `project_path`,
-`export_method` (`app-store-connect`, `ad-hoc`, `development`). XcodeGen runs when
-`project.yml` exists; CocoaPods runs with `--deployment` and requires a committed
-`Podfile.lock`. Swift packages resolve through Xcode. Release configuration and
-one application target are supported. Extensions/Watch/multiple provisioning profiles
-need a future Vault schema and are rejected. The bundle ID is verified rather than
-silently overridden. `build_number` sets `CURRENT_PROJECT_VERSION`.
-
-The P12 identity must match the unexpired profile, team, exact bundle ID and export
-method. A temporary keychain is used; its previous search list is restored. Signed
-archive app identity/build and code signature are checked before IPA export.
-
-For `artifact=submit`, choose `app-store-connect`. The selected secret accepts:
-
-```json
-{"keyId":"ASC_KEY_ID","issuerId":"ASC_ISSUER_ID","key":"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"}
-```
-
-Fastlane-style `key_id` / `issuer_id` are also accepted. Individual keys may omit issuer.
-Fastlane 2.242.0 uploads to TestFlight and waits up to 20 minutes for processing.
-It does **not** submit App Store review, submit beta review or distribute to external
-testers. Configure tester access/groups separately. No existing review is cancelled.
-
-## Android
-
-Inputs: `module` (default `app`, nested modules use `parent:app`), `package_type`
-(`aab`/`apk`), `java_version` (`17`/`21`). Use the project's committed Gradle wrapper.
-Gradle must be compatible with the selected JDK and AGP must expose `finalizeDsl`.
-Only the `release` build type without product flavors/split APK outputs is supported.
-Projects requiring unusual SDK/NDK provisioning need an explicit preparation addition.
-
-A builder-owned Gradle init script supplies the keystore and overrides `versionCode`
-without committing secrets or changing project source. Configuration/build caches and
-the persistent daemon are disabled. AAB validation uses checksum-pinned bundletool
-1.18.2 plus cryptographic JAR-entry signer verification. APK validation uses apksigner.
-Both paths check actual package name/version and expected keystore certificate.
-
-`artifact=submit` requires AAB and a `submit_secret` containing the full Google service
-account JSON authorized for this package in Play Console. Default name:
-`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Missing credentials fail preflight before download.
-The uploader creates an **internal track draft**, preserving store metadata, images,
-screenshots and changelogs. It does not roll out production. Play Console initial app
-setup and required declarations must already be complete. No Google Play secret has
-been configured for 2 Camera yet.
-
-## 2 Camera example
-
-Source: `hoangdaicntt/mobile-2-camera`, production identity `com.luongtrinh.twocamera`.
-Vault local versions imported and inspected on 2026-11-30 (now included in the full v2 vault backup):
-
-- iOS: `20261130T051914177Z-c81dc37927fd`, team `SP2435LM6Q`, profile expires 2027-06-05.
-- Android: `20261130T051914394Z-81afa83c1b4e`, existing dedicated upload key.
-
-Create a JSON input file without tokens, for example:
+Commit `.app-signing.json` in the application repo to bind credentials to the app
+without extra workflow inputs:
 
 ```json
 {
-  "repo":"hoangdaicntt/mobile-2-camera",
-  "app_ref":"8addd2dd095df5c39dec83b87999f8739c23cbf3",
-  "app_id":"com.luongtrinh.twocamera",
-  "project_path":"ios",
-  "build_number":"3",
-  "artifact":"upload",
-  "vault_profile":"production",
-  "submit_secret":"TWO_CAMERA_STORE_ASC",
-  "scheme":"TwoCamera",
-  "container":"TwoCamera.xcodeproj",
-  "export_method":"app-store-connect"
+  "ios": { "appIdentifier": "com.example.app" },
+  "android": { "appIdentifier": "com.example.app" }
 }
 ```
 
-Choose a new unused build number for a real upload. For Android change project path to
-`android`, remove scheme/container/export_method, set `module=app`, `package_type=aab`,
-`java_version=17`, and `submit_secret=GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+Only the platform being run is required. This file contains no secrets. Before
+handing credentials to the script, the receiver checks this ID and workflow platform
+against the authenticated encrypted package. Missing/mismatching identity fails closed.
 
-In one terminal start the session (do not print/copy its token):
+## Lifecycle
 
-```sh
-cd /home/Projects/services/app-signing-vault
-./signvault serve --version 20261130T051914177Z-c81dc37927fd \
-  --session-file /root/.app-signing-vault/sessions/native-ios.json
+1. Validate inputs, set up Node 24.
+2. Download and save the complete encrypted bundle using the temporary token plus
+   `VAULT_ACCESS_TOKEN` header secret. POST `/close` with both tokens; server replies
+   before stopping the tunnel. No second download is needed for submit.
+3. Checkout the pinned source; validate script path.
+4. Prepare the base toolchain: installed Xcode on iOS; Temurin Java 17 on Android.
+   Node 24 and Bash are available. Additional project-specific tools/dependencies
+   are the script's responsibility; they are not globally inferred or installed.
+5. Decrypt signing and optional submit data using step-scoped
+   `VAULT_DECRYPT_PRIVATE_KEY`; check identity and publish `CREDENTIALS_DIR`.
+6. Run the selected repo script, which handles build and optional submit itself.
+7. Always delete decrypted/encrypted credentials, application checkout and managed
+   temporary build directory. Script exit failures and cleanup failures fail the job.
+
+The coordinator has no separate artifact-upload or store-submit step, and does not
+force TestFlight/internal draft/no-review on all apps. Those restrictions were only
+for the earlier 2 Camera smoke test.
+
+## Credentials contract (schemaVersion 1)
+
+`CREDENTIALS_DIR` is an absolute path in runner temp. Directories are 0700 and files
+0600. All manifest file paths are relative to that directory.
+
+```json
+{
+  "schemaVersion": 1,
+  "appIdentifier": "com.example.app",
+  "platform": "android",
+  "profile": "production",
+  "version": "<immutable internal signing version>",
+  "signing": {
+    "credentials": "signing/credentials.json",
+    "files": [
+      { "role": "keystore", "path": "signing/files/00.p12", "size": 123, "sha256": "..." }
+    ]
+  },
+  "submit": { "credentials": "submit/credentials.json", "kind": "google" }
+}
 ```
 
-Once ready, from app-build use a second terminal:
+`submit` and its directory are absent when the session does not include submit data.
+Signing roles: iOS `certificate` (P12), `profile` (mobileprovision); Android `keystore`.
+Signing credentials JSON: iOS `{ "password": "..." }`; Android
+`{ "storePassword": "...", "keyPassword": "...", "keyAlias": "..." }`.
+Apple submit JSON uses `keyId`, optional `issuerId`, `key` (PEM); Google uses
+service-account JSON. Scripts must validate their output app/version/signer before
+submitting. They must not print/copy credentials to logs, artifacts or external storage.
+
+`BUILD_WORK_DIR` is a managed temporary directory for generated files, keychains,
+build output and dependency caches. `GRADLE_USER_HOME` points inside it. Use this
+directory for scratch data. Scripts must remove/revert OS state they create (for
+example imported provisioning profiles/keychain search lists) with their own traps;
+the coordinator cannot infer arbitrary external side effects. Cleanup removes
+managed files even when the script fails, but process termination/host loss cannot
+provide an absolute cleanup guarantee. These jobs use disposable GitHub-hosted runners.
+
+## Vault and dispatch
+
+Open the latest signing version for the desired identity; selection freezes at
+session start. Historical versions remain in storage for recovery.
 
 ```sh
-node tools/native-build/dispatch.mjs ios \
-  /root/.app-signing-vault/sessions/native-ios.json /path/to/inputs.json
- gh run list --repo nhchuongchkst19/app-build --workflow native-ios.yml
- gh run watch RUN_ID --repo nhchuongchkst19/app-build
+./signvault serve --app com.example.app --platform android --profile production \
+  --session-file /tmp/native-session.json --with-submit
 ```
 
-The helper reads the mode-0600 session file and sends inputs through `gh` stdin; it
-never puts tokens on the command line or prints them. Workflows must be published on
-the builder default branch before dispatch. These new files have not been pushed or
-run on GitHub yet; neither actual native build nor store upload is claimed verified.
+Omit `--with-submit` for signing only. Default TTL is 15 minutes, up to three
+interrupted transfers; use `--ttl`, `--attempts`, `--grace` to override. The server
+waits for an authenticated close after a completed download; TTL remains a fallback
+if runner dies. Grace defaults to five seconds after the close response. An old
+receiver that does not POST `/close` leaves the session waiting until TTL.
 
-## Maintenance / verification
-
-`vault-receiver.mjs` is generated from app-signing-vault, not a separately maintained
-crypto implementation. Regenerate from that repository with:
+Create inputs JSON with only repo, app_ref and build_script_path. The dispatch helper
+reads the private session file and sends exactly five inputs to `gh` over stdin:
 
 ```sh
-pnpm install --frozen-lockfile
+node tools/native-build/dispatch.mjs android /tmp/native-session.json /tmp/inputs.json
+```
+
+Publishing the changed workflow to the builder default branch is required before
+using this new dispatch contract. This implementation has been validated locally; the new script-based flow has not
+yet been run on real GitHub runners. Earlier native helpers remain for historical tests; the
+new workflows do not call their build/submit logic.
+
+## Maintenance
+
+From app-signing-vault, regenerate the bundled receiver and source provenance:
+
+```sh
 node scripts/bundle-runner.mjs /home/Projects/tools/app-build/.github/scripts/native-build
 pnpm test
 ```
 
-`vault-receiver.provenance.json` records source, lockfile and bundle SHA-256 values.
-Third-party license notices are included in the generated bundle. The runner installs
-no Node dependencies; the build toolchain remains separate from the credential parser.
-Native validation tests: `python3 -m unittest discover -s .github/scripts/native-build/tests`.
-Lint both YAML files using actionlint. Actual Xcode/Gradle integration requires a real
-runner run, followed by explicit store-upload verification when credentials are ready.
-
-References: [GitHub signing on macOS](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications),
-[AGP lifecycle](https://developer.android.com/build/extend-agp),
-[Fastlane TestFlight](https://docs.fastlane.tools/actions/upload_to_testflight/),
-[Fastlane Google Play](https://docs.fastlane.tools/actions/upload_to_play_store/).
+Run `python3 -m unittest discover -s .github/scripts/native-build/tests` and actionlint
+for both native workflows. Never test changes with production submit by default.
