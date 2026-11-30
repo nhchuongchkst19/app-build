@@ -7,10 +7,35 @@ HERE = pathlib.Path(__file__).resolve().parent
 def check(ok, message):
     if not ok: raise ValueError(message)
 
+def diagnostic_summary(raw, env=None):
+    # Only selected tool error lines, never whole command output or request dumps.
+    text=re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '',raw.decode(errors='replace'))
+    secrets_to_hide=[]
+    for name in ['SUBMIT_JSON','VAULT_ACCESS_TOKEN','VAULT_DECRYPT_PRIVATE_KEY']:
+        value=(env or os.environ).get(name,'')
+        if value:
+            secrets_to_hide.append(value)
+            if name=='SUBMIT_JSON':
+                try: secrets_to_hide.extend(v for v in json.loads(value).values() if isinstance(v,str))
+                except Exception: pass
+    manifest=pathlib.Path(os.environ.get('RUNNER_TEMP','/tmp'))/'native-vault/credentials/manifest.json'
+    if manifest.exists():
+        try: secrets_to_hide.extend(json.loads(manifest.read_text()).get('secrets',{}).values())
+        except Exception: pass
+    for secret in sorted((str(v) for v in secrets_to_hide if v),key=len,reverse=True):
+        text=text.replace(secret,'[REDACTED]')
+        for line in secret.splitlines():
+            if len(line)>16: text=text.replace(line,'[REDACTED]')
+    text=re.sub(r'(?i)(authorization|access_token|refresh_token|password)\s*[:=]\s*[^\s,]+',r'\1=[REDACTED]',text)
+    text=re.sub(r'[A-Za-z0-9_+/=-]{48,}', '[REDACTED]', text)
+    lines=[line for line in text.splitlines() if re.search(r'Google Api Error|ERROR ITMS|Invalid request|Validation failed|Could not find (lane|action|option)|\[!\]|error:',line,re.I)]
+    return '\n'.join(line[:600].replace('::',' : ') for line in lines[-8:])
+
 def run(args, *, cwd=None, env=None, capture=False):
-    # Capture even build logs: signing tools/Gradle plugins can echo passwords.
     p = subprocess.run([str(x) for x in args], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    check(p.returncode == 0, f'{pathlib.Path(str(args[0])).name} failed; raw output withheld to protect signing credentials')
+    if p.returncode:
+        details=diagnostic_summary(p.stdout+b'\n'+p.stderr,env) if pathlib.Path(str(args[0])).name in ('fastlane','xcodebuild','gradlew') else ''
+        raise ValueError(f'{pathlib.Path(str(args[0])).name} failed; raw output withheld to protect signing credentials'+('\n'+details if details else ''))
     return p.stdout if capture else None
 
 def confined(root, relative, exists=True):

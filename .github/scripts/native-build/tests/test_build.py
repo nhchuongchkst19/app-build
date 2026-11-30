@@ -47,4 +47,10 @@ class Validation(unittest.TestCase):
             b.cleanup(root,signing_only=True)
             self.assertFalse((root/'credentials').exists()); self.assertTrue((root/'submit.jwe').exists())
             b.cleanup(root); self.assertFalse(root.exists())
+    def test_submit_diagnostics_redact_keys_and_preserve_google_error(self):
+        auth='{"private_key":"SECRET_PRIVATE_KEY_CONTENT","client_email":"account@example.test"}'
+        raw=b'noise\n[!] Google Api Error: Invalid request - review flag invalid\n[!] SECRET_PRIVATE_KEY_CONTENT account@example.test\n[!] access_token=ya29.secretvalue'
+        summary=b.diagnostic_summary(raw,{'SUBMIT_JSON':auth})
+        self.assertIn('review flag invalid',summary)
+        self.assertNotIn('SECRET_PRIVATE',summary); self.assertNotIn('account@example.test',summary); self.assertNotIn('ya29.secretvalue',summary)
 if __name__=='__main__': unittest.main()
