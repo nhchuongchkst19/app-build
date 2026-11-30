@@ -1,0 +1,82 @@
+name: Time GPS Camera TestFlight
+run-name: Native iOS TestFlight | time-gps-camera | ${{ inputs.app_ref }} | ${{ inputs.build }}
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: Immutable time-gps-camera commit SHA
+        required: true
+        type: string
+      build:
+        description: Unique numeric TestFlight build number
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: time-gps-camera-testflight
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Validate release inputs
+        env:
+          APP_REF: ${{ inputs.app_ref }}
+          RELEASE_BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [[ "$APP_REF" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_BUILD" =~ ^[0-9]+$ ]]
+      - name: Checkout native application
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: hoangdaicntt/time-gps-camera
+          ref: ${{ inputs.app_ref }}
+          token: ${{ secrets.GH_TOKEN }}
+          path: app
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Prepare native project
+        working-directory: app/ios
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: Archive, upload and verify TestFlight
+        working-directory: app
+        env:
+          SIGNING_JSON: ${{ secrets.TIME_GPS_IOS_SIGNING }}
+          ASC_JSON: ${{ secrets.TIME_GPS_ASC }}
+          RELEASE_BUILD_INPUT: ${{ inputs.build }}
+          APP_REF: ${{ inputs.app_ref }}
+        run: |
+          export GITHUB_SHA="$APP_REF"
+          bash scripts/native-testflight.sh
+      - name: Retain release receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: time-gps-camera-testflight-receipt
+          path: app/release-receipt.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/time-gps-native.keychain-db" || true
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          signing = root / 'time-gps-native-signing'
+          for key in signing.glob('AuthKey_*.p8'):
+              (Path.home() / '.appstoreconnect/private_keys' / key.name).unlink(missing_ok=True)
+          shutil.rmtree(signing, ignore_errors=True)
+          (Path.home() / 'Library/MobileDevice/Provisioning Profiles/time-gps-native.mobileprovision').unlink(missing_ok=True)
+          PY
