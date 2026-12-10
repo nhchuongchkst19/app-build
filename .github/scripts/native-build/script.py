@@ -6,8 +6,10 @@ def inputs():
     return json.loads(pathlib.Path(os.environ['GITHUB_EVENT_PATH']).read_text())['inputs']
 
 def validate(i):
-    if not {'repo','app_ref','build_script_path'} <= set(i) or set(i) - {'repo','app_ref','vault_url','vault_token','build_script_path'}:
+    if not {'repo','app_ref','build_script_path'} <= set(i) or set(i) - {'repo','app_ref','vault_url','vault_token','build_script_path','runner_os'}:
         raise ValueError('Require repo, app_ref and build_script_path; allow only paired Vault URL/token')
+    if 'runner_os' in i and i['runner_os'] not in ['', 'macos-26', 'xcode-27']:
+        raise ValueError('Unsupported iOS runner image')
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',i['repo']):
         raise ValueError('Invalid repository')
     if not re.fullmatch(r'[a-fA-F0-9]{40}',i['app_ref']):

@@ -12,7 +12,8 @@ try {
   if (Date.parse(session.expiresAt) < Date.now()+30000 || !Number.isFinite(Date.parse(session.expiresAt))) throw Error();
   if (!session.token || !session.url || !session.version) throw Error();
   if (session.protocol!==2 || session.closeRequired!==true) throw Error();
-  if (Object.keys(inputs).some(k=>!['repo','app_ref','build_script_path'].includes(k))) throw Error();
+  if (Object.keys(inputs).some(k=>!['repo','app_ref','build_script_path','runner_os'].includes(k))) throw Error();
+  if (inputs.runner_os && (platform !== 'ios' || !['macos-26','xcode-27'].includes(inputs.runner_os))) throw Error();
   if (!inputs.repo || !inputs.app_ref || !inputs.build_script_path) throw Error();
   Object.assign(inputs,{vault_url:session.url,vault_token:session.token});
   const result=spawnSync('gh',['workflow','run',`native-${platform}.yml`,'--repo','nhchuongchkst19/app-build','--ref',builderRef,'--json'],{input:JSON.stringify(inputs),stdio:['pipe','pipe','pipe']});

@@ -1,13 +1,14 @@
 # Native repository-script workflows
 
-`native-ios.yml` (macos-26) and `native-android.yml` (ubuntu-latest) are manual-only
+`native-ios.yml` (macos-26 by default, or xcode-27 through `runner_os`) and `native-android.yml` (ubuntu-latest) are manual-only
 coordinators. They preserve existing repository access permissions and do not add a
 shared access-key input. Trusted repo code can read decrypted credentials.
 
 ## Inputs
 
-Five input names; repo/app_ref/build_script_path required, Vault URL/token optional together for unsigned builds:
+Five shared input names, plus the optional iOS-only `runner_os`; repo/app_ref/build_script_path required, Vault URL/token optional together for unsigned builds:
 
+- `runner_os` (iOS only): `macos-26` (default) or `xcode-27`. Choose `xcode-27` for iOS 27 SDKs and verify the built SDK before submitting a Duo release.
 - `repo`: full owner/repository.
 - `app_ref`: immutable 40-character source commit SHA.
 - `vault_url`: temporary HTTPS trycloudflare.com URL; omit with token for unsigned builds.
@@ -112,7 +113,7 @@ waits for an authenticated close after a completed download; TTL remains a fallb
 if runner dies. Grace defaults to five seconds after the close response. An old
 receiver that does not POST `/close` leaves the session waiting until TTL.
 
-Create inputs JSON with only repo, app_ref and build_script_path. The dispatch helper
+Create inputs JSON with repo, app_ref and build_script_path; iOS may also include runner_os. The dispatch helper
 reads the private session file and sends exactly five inputs to `gh` over stdin:
 
 ```sh

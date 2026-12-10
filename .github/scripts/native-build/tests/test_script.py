@@ -36,3 +36,11 @@ class ScriptContract(unittest.TestCase):
             with patch.dict(os.environ,dict(GITHUB_WORKSPACE=str(root),RUNNER_TEMP=str(temp),GITHUB_EVENT_PATH=str(event),CREDENTIALS_DIR='/stale',LOADLYIO_TOKEN='fixture-loadly')),patch('sys.argv',['script.py','run']):
                 self.assertEqual(m.main(),0)
                 m.cleanup();self.assertFalse(app.exists())
+
+class RunnerImageInputs(unittest.TestCase):
+    def test_supported_runner_images_and_reject_arbitrary_labels(self):
+        base=dict(repo='owner/app',app_ref='a'*40,build_script_path='ci/build.sh')
+        for runner in ['', 'macos-26', 'xcode-27']:
+            m.validate(dict(base,runner_os=runner))
+        for runner in ['self-hosted', 'ubuntu-latest', 'xcode-27;echo bad']:
+            with self.assertRaises(ValueError):m.validate(dict(base,runner_os=runner))
