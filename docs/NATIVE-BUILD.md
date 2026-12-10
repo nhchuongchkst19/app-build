@@ -114,7 +114,7 @@ if runner dies. Grace defaults to five seconds after the close response. An old
 receiver that does not POST `/close` leaves the session waiting until TTL.
 
 Create inputs JSON with repo, app_ref and build_script_path; iOS may also include runner_os. The dispatch helper
-reads the private session file and sends exactly five inputs to `gh` over stdin:
+reads the private session file and sends the shared inputs plus the optional iOS runner selection to `gh` over stdin:
 
 ```sh
 node tools/native-build/dispatch.mjs android /tmp/native-session.json /tmp/inputs.json
