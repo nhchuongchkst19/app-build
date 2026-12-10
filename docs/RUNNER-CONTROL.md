@@ -18,7 +18,13 @@ Native PTY requires a compiler/make/Python on supported Unix systems; GitHub Ubu
 
 `start` dispatches the matching Expo, native-mobile, Electron/Tauri or native-desktop agent-session workflow using `gh`, identifies the run by its UUID, then downloads its non-secret endpoint artifact while the job is still running. A state file stores only endpoint metadata; use different `--state` files for simultaneous sessions. `--builder OWNER/REPO` and `--workflow-ref REF` select a different builder. Session dispatch requires normal GitHub authorization. The public tunnel requires a derived session credential.
 
-Start options: `--platform android|ios`, `--profile development|release`, `--no-prepare`, `--max-minutes 120` (5..330), `--idle-minutes 15` (1..60), `--api-level 35`. Both platforms boot a device. App dependency installation/prebuild is a normal recoverable worker command, visible in `status`; wait for it before building. Preparation failure leaves the session open for repair. iOS is implemented but must be tested separately on a macOS runner.
+Start options: `--runner-os LABEL`, `--platform android|ios`, `--profile development|release`, `--no-prepare`, `--max-minutes 120` (5..330), `--idle-minutes 15` (1..60), `--api-level 35`. Both platforms boot a device. App dependency installation/prebuild is a normal recoverable worker command, visible in `status`; wait for it before building. Preparation failure leaves the session open for repair. iOS is implemented but must be tested separately on a macOS runner.
+
+`--runner-os` optionally overrides the GitHub-hosted runner for all four test workflows. Omit it to keep the existing defaults: Android `ubuntu-latest`, iOS `macos-26`, Windows `windows-latest`, macOS desktop `macos-latest`. Use a compatible single label: `ubuntu-*` for Android, `windows-*` for Windows, and `macos-*` or `xcode-*` for iOS/macOS. The CLI rejects mismatched families before dispatch. Examples include `ubuntu-24.04`, `windows-2025`, `macos-26`, and `xcode-27`; label availability and installed SDKs must be verified on the selected runner. This selects the host image, not the Android API level or iOS simulator runtime. Existing callers omit the new workflow input, preserving compatibility with older workflow refs.
+
+```bash
+node src/cli.mjs start --repo OWNER/APP --ref FULL_COMMIT_SHA --platform ios --framework native --project-path native-ios --runner-os xcode-27 --no-prepare --state /tmp/native-ios-duo.json
+```
 
 Desktop options: `--platform windows|macos`, `--framework electron|tauri`, and optional `--project-path PATH`. Desktop sessions install locked JavaScript dependencies and fetch locked Tauri Rust dependencies, but leave build and test commands to the agent so the target repository's scripts remain authoritative. Windows commands run in PowerShell; macOS commands run in Bash. No Expo/EAS, mobile device, signing credential, Loadly action or store submission is added to a desktop session.
 

@@ -16,6 +16,14 @@ export function sessionDispatch(options, owner, repo, sessionId) {
     max_minutes: options['max-minutes'] || '120',
     idle_minutes: options['idle-minutes'] || '15',
   };
+  if (options['runner-os'] !== undefined) {
+    const runner = options['runner-os'];
+    const family = platform === 'android' ? /^ubuntu-/ : platform === 'windows' ? /^windows-/ : /^(macos-|xcode-)/;
+    if (typeof runner !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(runner) || !family.test(runner)) {
+      throw Error(`--runner-os must be a compatible GitHub-hosted runner label for ${platform}`);
+    }
+    common.runner_os = runner;
+  }
   const projectPath = options['project-path'] || '.';
   if (projectPath.startsWith('/') || /(^|\/)\.\.(\/|$)/.test(projectPath) || !/^[A-Za-z0-9._/-]+$/.test(projectPath)) {
     throw Error('--project-path must be a safe relative path');

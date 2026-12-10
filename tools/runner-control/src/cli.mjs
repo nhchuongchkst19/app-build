@@ -55,6 +55,7 @@ runnerctl wait PROCESS_ID | logs PROCESS_ID | rpc METHOD 'JSON_PARAMS' [--id REQ
 runnerctl upload LOCAL REMOTE | download REMOTE LOCAL | patch LOCAL_PATCH
 runnerctl loadly [--profile development] [--path REMOTE_APK_OR_IPA] [--title TEXT]
 runnerctl finish passed|failed [--reason TEXT]
+start runner override: --runner-os LABEL (e.g. xcode-27, macos-26, ubuntu-24.04, windows-2025).
 Global: --state FILE, --key-file FILE. Credential: RUNNER_KEY (never stored in session state).
 start defaults: Android Expo, development, prepare enabled, 120-minute session, 15-minute idle timeout.
 For multiple sessions, choose a different --state FILE for each session.`); return;
@@ -68,7 +69,7 @@ For multiple sessions, choose a different --state FILE for each session.`); retu
     gh(['workflow', 'run', workflow, '--repo', repository, '--ref', options['workflow-ref'] || 'main',
       ...Object.entries(inputs).flatMap(([k, v]) => ['-f', `${k}=${v}`])]);
     console.log(`Dispatched session ${sessionId}`);
-    const state = { repository, sessionId, workflow, platform };
+    const state = { repository, sessionId, workflow, platform, ...(inputs.runner_os ? { requestedRunnerOs: inputs.runner_os } : {}) };
     const deadline = Date.now() + 15 * 60000;
     while (Date.now() < deadline) {
       if (!state.runId) {

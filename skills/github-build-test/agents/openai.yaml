@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Build & Test"
+  short_description: "Build apps and iterate on automated tests in GitHub runners"
+  default_prompt: "Use $github-build-test to optimize the app's runner checkout, build for automated testing, iterate on failures, verify each session is closed, and clean up its GitHub run data."
