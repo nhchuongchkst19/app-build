@@ -94,3 +94,20 @@ export function supervise({ port, probeToken, publish, fatal, launch = spawn, ch
   start(first);
   return () => { stopped = true; clearTimeout(retry); active?.(); };
 }
+
+// GitHub assigns artifact IDs across shards. Their numeric order is not chronological.
+export function latestEndpoint(artifacts, sessionId, minimum = 1) {
+  const prefix = 'runner-' + sessionId + '-endpoint-';
+  let latest;
+  for (const item of artifacts) {
+    if (item.expired || !item.name.startsWith(prefix)) continue;
+    const suffix = item.name.slice(prefix.length);
+    if (!/^\d{4,}$/.test(suffix)) continue;
+    const generation = Number(suffix);
+    if (Number.isSafeInteger(generation) && generation >= minimum) {
+      minimum = generation;
+      latest = { name: item.name, generation };
+    }
+  }
+  return latest;
+}

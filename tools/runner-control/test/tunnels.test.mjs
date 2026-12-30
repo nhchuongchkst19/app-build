@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { providerOf, supervise } from '../src/tunnels.mjs';
+import { latestEndpoint, providerOf, supervise } from '../src/tunnels.mjs';
 
 const cf = 'https://a-b.trycloudflare.com';
 const pg = 'https://foo-12.run.pinggy-free.link';
@@ -75,4 +75,17 @@ test('spawn error followed by close schedules only one replacement', async t => 
   children[0].emit('close');
   await sleep(25);
   assert.equal(children.length, 2);
+});
+
+test('endpoint generations survive non-monotonic GitHub artifact IDs and stale lists', () => {
+  const items = [
+    { name: 'runner-test-endpoint-0001', id: 18200545682 },
+    { name: 'runner-test-endpoint-0002', id: 18198918623 },
+    { name: 'runner-test-endpoint-0003', expired: true },
+    { name: 'runner-other-endpoint-0004' },
+    { name: 'runner-test-endpoint-0005-bogus' },
+  ];
+  assert.equal(latestEndpoint(items, 'test').generation, 2);
+  assert.equal(latestEndpoint(items.reverse(), 'test').generation, 2);
+  assert.equal(latestEndpoint(items, 'test', 3), undefined);
 });

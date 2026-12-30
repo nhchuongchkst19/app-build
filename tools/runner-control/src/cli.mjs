@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
-import { providerOf } from './tunnels.mjs';
+import { providerOf, latestEndpoint } from './tunnels.mjs';
 import { RunnerClient } from './client.mjs';
 import { sessionDispatch } from './session-config.mjs';
 
@@ -32,8 +32,7 @@ async function save(state) {
 }
 async function discover(state) {
   const data = JSON.parse(gh(['api', `repos/${state.repository}/actions/runs/${state.runId}/artifacts?per_page=100`]));
-  const prefix = `runner-${state.sessionId}-endpoint-`;
-  const item = data.artifacts.filter(a => !a.expired && a.name.startsWith(prefix)).sort((a, b) => b.id - a.id)[0];
+  const item = latestEndpoint(data.artifacts, state.sessionId, state.generation);
   if (!item) return false;
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'runner-endpoint-'));
   try {
@@ -41,7 +40,7 @@ async function discover(state) {
     catch { return false; }
     const endpoint = JSON.parse(await fs.readFile(path.join(temp, 'endpoint.json'), 'utf8'));
     if (endpoint.repository !== state.repository || endpoint.runId !== state.runId || endpoint.sessionId !== state.sessionId ||
-        !providerOf(endpoint.url)) throw Error('Endpoint identity/URL mismatch');
+        endpoint.generation !== item.generation || !providerOf(endpoint.url)) throw Error('Endpoint identity/URL mismatch');
     if (state.runAttempt && state.runAttempt !== endpoint.runAttempt) throw Error('Runner was replaced by a new run attempt; start a fresh session instead of replaying commands');
     Object.assign(state, endpoint); await save(state); return true;
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
