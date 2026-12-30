@@ -13,6 +13,14 @@ class ScriptContract(unittest.TestCase):
             root=pathlib.Path(d)/'app';root.mkdir();outside=pathlib.Path(d)/'outside.sh';outside.write_text('exit 0')
             (root/'escape.sh').symlink_to(outside)
             with self.assertRaises(ValueError):m.script_path(dict(i,build_script_path='escape.sh'),root)
+    def test_vault_origins(self):
+        i=dict(repo='owner/app',app_ref='a'*40,vault_token='t'*43,build_script_path='build.sh')
+        for domain in ['trycloudflare.com','run.pinggy-free.link','free.pinggy.net']:
+            url='https://abc-123.'+domain
+            m.validate(dict(i,vault_url=url))
+            for invalid in [url+'.invalid',url+':8080',url+'/path',url+'?x',url+'#x',
+                            url.replace('https:', 'http:'),url.replace('abc','abc@foo')]:
+                with self.assertRaises(ValueError):m.validate(dict(i,vault_url=invalid))
     def test_script_exit_and_cleanup_on_failure(self):
         with tempfile.TemporaryDirectory() as d:
             root=pathlib.Path(d);app=root/'app';app.mkdir();temp=root/'temp';temp.mkdir()

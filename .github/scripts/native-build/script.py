@@ -21,7 +21,7 @@ def validate(i):
         return
     if not i.get('vault_url') or not i.get('vault_token'):
         raise ValueError('Vault URL and token must be supplied together')
-    if not re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com/?',i['vault_url']):
+    if not re.fullmatch(r'https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:trycloudflare\.com|run\.pinggy-free\.link|free\.pinggy\.net)/?',i['vault_url']):
         raise ValueError('Invalid Vault URL')
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,128}',i['vault_token']):
         raise ValueError('Invalid session token')

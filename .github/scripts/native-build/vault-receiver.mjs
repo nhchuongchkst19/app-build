@@ -2605,6 +2605,21 @@ var init_store = __esm({
   }
 });
 
+// src/latest.ts
+var init_latest = __esm({
+  "src/latest.ts"() {
+    "use strict";
+  }
+});
+
+// src/generic-types.ts
+var init_generic_types = __esm({
+  "src/generic-types.ts"() {
+    "use strict";
+    init_core();
+  }
+});
+
 // src/database.ts
 import { createPrivateKey } from "node:crypto";
 function submitData(kind, raw) {
@@ -2668,8 +2683,10 @@ function submitData(kind, raw) {
 var init_database = __esm({
   "src/database.ts"() {
     "use strict";
+    init_latest();
     init_core();
     init_store();
+    init_generic_types();
   }
 });
 
@@ -3949,7 +3966,34 @@ var init_transfer = __esm({
   }
 });
 
+// src/origin.ts
+import { createHmac } from "node:crypto";
+function provider(url) {
+  const match = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(trycloudflare\.com|run\.pinggy-free\.link|free\.pinggy\.net)\/?$/.exec(
+    url
+  );
+  if (!match || url.trim() !== url) return;
+  return match[1] === "trycloudflare.com" ? "cloudflare" : "pinggy";
+}
+function proof(access, token, operation) {
+  return createHmac("sha256", access).update("signvault:pinggy:v1:" + operation + ":" + token).digest("base64url");
+}
+var init_origin = __esm({
+  "src/origin.ts"() {
+    "use strict";
+  }
+});
+
 // src/client.ts
+function authHeaders(o, operation) {
+  const pinggy = provider(o.url) === "pinggy";
+  const bearer = pinggy ? proof(o.accessToken, o.downloadToken, operation) : o.accessToken;
+  return {
+    Authorization: `Bearer ${bearer}`,
+    "X-Download-Token": o.downloadToken,
+    ...pinggy ? { "X-Pinggy-No-Screen": "true" } : {}
+  };
+}
 async function download(o) {
   const url = new URL(o.url);
   assert(
@@ -3957,16 +4001,10 @@ async function download(o) {
     "Use a base URL without credentials, query or path"
   );
   const local = o.allowLocal && url.protocol === "http:" && url.hostname === "127.0.0.1";
-  assert(
-    local || url.protocol === "https:" && /^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname) && !url.port,
-    "Unsupported download origin"
-  );
+  assert(local || provider(o.url), "Unsupported download origin");
   const r = await fetch(new URL("/download", url), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${o.accessToken}`,
-      "X-Download-Token": o.downloadToken
-    },
+    headers: authHeaders(o, "download"),
     redirect: "error",
     signal: AbortSignal.timeout(12e4)
   });
@@ -4003,6 +4041,7 @@ async function unpack(encrypted, pem, o) {
 var init_client = __esm({
   "src/client.ts"() {
     "use strict";
+    init_origin();
     init_core();
     init_crypto();
     init_archive();
@@ -4048,10 +4087,7 @@ async function scriptRunner(operation, inputs) {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(15e3),
-      headers: {
-        Authorization: `Bearer ${options2.accessToken}`,
-        "X-Download-Token": options2.downloadToken
-      }
+      headers: authHeaders(options2, "close")
     });
     assert(response.status === 204, "Close request failed");
     console.log("Encrypted package saved; session close acknowledged.");

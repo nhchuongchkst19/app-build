@@ -11,7 +11,7 @@ Five shared input names, plus the optional iOS-only `runner_os`; repo/app_ref/bu
 - `runner_os` (iOS only): `macos-26` (default) or `xcode-27`. Choose `xcode-27` for iOS 27 SDKs and verify the built SDK before submitting a Duo release.
 - `repo`: full owner/repository.
 - `app_ref`: immutable 40-character source commit SHA.
-- `vault_url`: temporary HTTPS trycloudflare.com URL; omit with token for unsigned builds.
+- `vault_url`: temporary HTTPS URL under trycloudflare.com, run.pinggy-free.link or free.pinggy.net. Omit both URL and token for unsigned builds. Vault selects a healthy origin before dispatch. The receiver uses separate session-scoped proofs for Pinggy download and close. Each dispatch needs a new session.
 - `vault_token`: temporary download token; omit with URL for unsigned builds.
 - `build_script_path`: Bash file relative to the application repo root. Absolute
   paths, traversal and symlinks escaping the checkout are rejected. This is a file

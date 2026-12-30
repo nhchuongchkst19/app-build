@@ -1,18 +1,19 @@
 {
   "source": "hoangdaicntt/app-signing-vault",
   "files": {
-    "src/script-runner.ts": "79a0661a95eb0da67699a6838e580ee87e89c15fb2f30499d9dbc775a9c0d3ab",
+    "src/script-runner.ts": "cff6e30c442e8d3e9f37187d840bdd027b74037f424592aec4e17168de5c1f2c",
     "src/runner.ts": "044aa96990e4384b4831211cdd88cdb117151a94165e5cdd140a04eaf41bbfe4",
-    "src/client.ts": "43e87660b0a57b58b4315b296539989941be3145480e47c0a6a13c9bca85d653",
+    "src/client.ts": "3281d9b2312f003af1fd51c1604c09f3617456debcda5b63bfae957c2d6d0035",
+    "src/origin.ts": "67083471144781534d40abd083eb22962e6bf8f90d2b86af93ff20e1ed37f3fe",
     "src/archive.ts": "8b86dc5558c2b8bbb7efc85a1c1fffd794fb07238fa5abe3bb8a051350d2ee95",
-    "src/core.ts": "b026858c356af208dcb0dc1bcfccdb0caa708e51b47cdc42bc3547043a3143c3",
+    "src/core.ts": "4d445e359fb33bddff9c74ba927692b4382a9adcf35fafbac1c83b2aa0504d92",
     "src/crypto.ts": "566d94fe374b2244cdbf1c3f1fa161147b90804af22729399a3569442235ee41",
     "src/transfer.ts": "e02c39e9887beacbd842912bf76dd9e570daadc6ae4df6bfc3cbf6a17e8c70cb",
     "src/pack.ts": "cc73c5acd47961cc2268925aef2e3e63b08e136d794fbc9d74884dba621ae17f",
-    "src/database.ts": "cf60b2b1b46286bb5dfaf9a1e313b1f8adc34f540687e3668e3478cf7ed3b88c",
+    "src/database.ts": "6a546738964ce6a1711cf9db998c7e24e2a9ae473112a36d1aae85125901f6ac",
     "src/store.ts": "cf3021b7e980212871767506c68b91d2487d7de0bd0eb17de18ed3fb0f07f4b1",
-    "pnpm-lock.yaml": "0dbdacd74698b5881296b5084ac1d4761e181826286aff8b1880bc7088c2190f",
-    "scripts/bundle-runner.mjs": "001851544e25e2d57e8581f58acf4ba4dd977cef28a906722c47bd7ed5505646",
-    "vault-receiver.mjs": "d9ee1e4e3132f653cdd6df1c7136a681581b3e2a5a464d39016d7b5dcb44cd94"
+    "pnpm-lock.yaml": "c3e527fceb1153dacc46d9667a2ef1ca3411966ef2945df0677100301cd685bd",
+    "scripts/bundle-runner.mjs": "1a86135dd963c790c7d9112bc0a9b228640ee6dc4996d875228965eaffbe130c",
+    "vault-receiver.mjs": "ba0f1a5b4ac6f018ffa32dd517225511478397b8a9a38fdcc34788c69e7fc8fd"
   }
 }
