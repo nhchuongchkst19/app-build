@@ -60,7 +60,7 @@ concurrency:
 
 jobs:
   session:
-    runs-on: ${{ inputs.runner_os || (inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest') }}
+    runs-on: ${{ inputs.runner_os || (inputs.platform == 'ios' && 'xcode-27' || 'ubuntu-latest') }}
     timeout-minutes: 360
     defaults:
       run:

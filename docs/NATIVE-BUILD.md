@@ -1,6 +1,6 @@
 # Native repository-script workflows
 
-`native-ios.yml` (macos-26 by default, or xcode-27 through `runner_os`) and `native-android.yml` (ubuntu-latest) are manual-only
+`native-ios.yml` (xcode-27 by default, or macos-26 through `runner_os`) and `native-android.yml` (ubuntu-latest) are manual-only
 coordinators. They preserve existing repository access permissions and do not add a
 shared access-key input. Trusted repo code can read decrypted credentials.
 
@@ -8,7 +8,7 @@ shared access-key input. Trusted repo code can read decrypted credentials.
 
 Five shared input names, plus the optional iOS-only `runner_os`; repo/app_ref/build_script_path required, Vault URL/token optional together for unsigned builds:
 
-- `runner_os` (iOS only): `macos-26` (default) or `xcode-27`. Choose `xcode-27` for iOS 27 SDKs and verify the built SDK before submitting a Duo release.
+- `runner_os` (iOS only): `xcode-27` (default) or `macos-26`. Choose `xcode-27` for iOS 27 SDKs and verify the built SDK before submitting a Duo release.
 - `repo`: full owner/repository.
 - `app_ref`: immutable 40-character source commit SHA.
 - `vault_url`: temporary HTTPS URL under trycloudflare.com, run.pinggy-free.link or free.pinggy.net. Omit both URL and token for unsigned builds. Vault selects a healthy origin before dispatch. The receiver uses separate session-scoped proofs for Pinggy download and close. Each dispatch needs a new session.

@@ -1,0 +1,4 @@
+# GitHub-hosted macOS 27 is newer than the pinned actionlint label list.
+self-hosted-runner:
+  labels:
+    - xcode-27

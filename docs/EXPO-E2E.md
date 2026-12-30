@@ -19,7 +19,7 @@ chỉ dành cho emulator. Workflow kiểm APK có chữ ký, không lấy khóa 
 
 `repo` là tên repo thuộc owner trong secret `USER`; dùng lại `KEY`, `GH_TOKEN`
 của builder. App ở root repo, dùng đúng một lockfile pnpm/npm/Yarn.
-Dùng Node 24, Java 17, runner Ubuntu/`macos-26`, Android API 35 x86_64.
+Dùng Node 24, Java 17, runner Ubuntu/`xcode-27`, Android API 35 x86_64.
 Các dự án cần biến môi trường riêng phải thêm cấu hình giới hạn cho app đó;
 workflow không kế thừa `env` từ profile trong `eas.json`.
 

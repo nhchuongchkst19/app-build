@@ -58,7 +58,7 @@ concurrency:
 
 jobs:
   expo:
-    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.platform == 'ios' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 120
     defaults:
       run:

@@ -6,10 +6,12 @@ on:
     inputs:
       os:
         type: choice
-        description: Runner image (iOS requires macos-26; Windows requires windows-latest)
+        description: Runner image (auto selects xcode-27 for iOS)
         required: true
-        default: ubuntu-latest
+        default: auto
         options:
+          - auto
+          - xcode-27
           - ubuntu-latest
           - macos-26
           - windows-latest
@@ -66,7 +68,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ inputs.os != 'auto' && inputs.os || (inputs.platform == 'ios' && 'xcode-27' || inputs.platform == 'windows' && 'windows-latest' || 'ubuntu-latest') }}
     timeout-minutes: 120
     env:
       CI: true
@@ -97,12 +99,12 @@ jobs:
             exit 1
           fi
 
-          if [[ "$BUILD_PLATFORM" == "ios" && "$BUILD_OS" != "macos-26" ]]; then
-            echo "iOS builds require the macos-26 runner." >&2
+          if [[ "$BUILD_OS" != "auto" && "$BUILD_PLATFORM" == "ios" && "$BUILD_OS" != "xcode-27" && "$BUILD_OS" != "macos-26" ]]; then
+            echo "iOS builds require xcode-27 or macos-26." >&2
             exit 1
           fi
 
-          if [[ "$BUILD_PLATFORM" == "windows" && "$BUILD_OS" != "windows-latest" ]]; then
+          if [[ "$BUILD_OS" != "auto" && "$BUILD_PLATFORM" == "windows" && "$BUILD_OS" != "windows-latest" ]]; then
             echo "Electron Windows builds require the windows-latest runner." >&2
             exit 1
           fi

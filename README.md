@@ -144,11 +144,11 @@ unrelated application, and action dependencies are pinned to commit SHAs.
 Temporary signing files and the keychain are removed even after failures.
 Existing EAS workflows keep their existing input contract.
 
-For native iOS releases, `runner_os` defaults to `macos-26`. If that pool is
-queued, `macos-15` is also supported and explicitly selects the installed
-Xcode 26.3 instead of the image's default Xcode 16.4. The workflow checks that
-the selected iPhoneOS SDK is version 26 or later before signing or uploading.
-See the [official runner image inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md)
-and [Apple's SDK requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a).
+iOS builds, test sessions, Expo E2E and the dedicated TestFlight workflow
+default to `xcode-27` (macOS 27 on Apple silicon). The Build App workflow
+selects this image with `os=auto`. For macOS 26 compatibility, set
+`runner_os=macos-26` for native builds or test sessions, or `os=macos-26`
+for Build App. Check the [runner image inventory](https://github.com/actions/runner-images)
+when updating the default.
 Cancel and verify the previous queued job has stopped before dispatching a
 replacement with the same application build number.

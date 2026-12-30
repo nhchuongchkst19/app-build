@@ -13,7 +13,7 @@ Inspect the Gradle modules/build variants or Xcode workspaces/schemes before pre
 
 ## Runner selection
 
-Use `--runner-os LABEL` on `start` when a project needs a different installed toolchain. Defaults remain `macos-26` for iOS and `ubuntu-latest` for Android. For Duo tests:
+Use `--runner-os LABEL` on `start` when a project needs a different installed toolchain. Defaults are `xcode-27` for iOS and `ubuntu-latest` for Android. For Duo tests:
 
 ```bash
 rc start --repo OWNER/APP --ref FULL_SHA --platform ios --framework native --app-id BUNDLE_ID --project-path native-ios --runner-os xcode-27 --no-prepare --state /tmp/native-duo.json
