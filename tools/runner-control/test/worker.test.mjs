@@ -132,3 +132,18 @@ test('idle sessions stop without an agent', async t => {
   const summary = JSON.parse(await fs.readFile(path.join(dir, 'state/result.json'), 'utf8'));
   assert.equal(summary.result, 'failed'); assert.match(summary.reason, /Idle/);
 });
+
+test('tunnel probes can only handshake and cannot keep the worker alive', async t => {
+  const { endpoint } = await fixture(t, { probeToken: 'probe-test', idleMs: 180 });
+  const { probe } = await import('../src/tunnels.mjs');
+  const url = endpoint.url.replace('http:', 'ws:');
+  assert.equal(await probe(url, 'wrong'), false);
+  assert.equal(await probe(url, 'probe-test'), true);
+  const res = await fetch(endpoint.url + '/health', { headers: { Authorization: 'Bearer probe-test' } });
+  assert.equal(res.status, 401);
+  for (let i = 0; i < 7; i++) {
+    await new Promise(resolve => setTimeout(resolve, 60));
+    if (!await probe(url, 'probe-test')) return;
+  }
+  assert.fail('probes extended idle timeout');
+});

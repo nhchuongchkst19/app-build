@@ -116,7 +116,9 @@ Session token is HMAC-SHA256 of the existing KEY and a JSON tuple: `["runner-con
 
 ## Lifecycle and recovery
 
-The worker listens only on loopback. Pinned, checksum-verified cloudflared creates a random HTTPS/WSS Quick Tunnel. No VPS or inbound firewall change is needed. Quick Tunnel has no SLA; heartbeat and retry are required. It supports this WebSocket design; SSE is not used.
+The worker listens only on loopback. The supervisor tries a checksum-verified Cloudflare Quick Tunnel first. If download fails, it starts Pinggy directly. Checksum failures still stop setup. Before publishing a URL, it verifies a WebSocket upgrade on /control with a separate, probe-only credential. The probe has no RPC access and does not extend idle time. A 30-second startup timeout, process exit or two failed periodic checks (10-second interval) triggers a provider change.
+
+Pinggy uses the runner’s OpenSSH client and an anonymous reverse HTTP tunnel to ap.free.pinggy.io on port 443. It forwards only the loopback worker. It offers no checkout key or SSH agent. Both services terminate TLS and must be trusted with session traffic. Never transfer signing secrets in a test session. The CLI accepts only HTTPS subdomains of trycloudflare.com, run.pinggy-free.link and free.pinggy.net. Free tunnels can expire mid-session. The worker keeps running while the supervisor changes providers.
 
 On tunnel process exit, supervisor starts a replacement and publishes a new endpoint artifact with increasing generation. `refresh` discovers it; CLI RPC calls and long-running waits refresh it automatically on transport errors while retaining request IDs. A wait can also be restarted for the same process; file transfer can be retried. CLI refuses to replay commands into a different run attempt because that means the worker was replaced. Old process output is available through logs. No rebuild is required after a socket/tunnel reconnect.
 

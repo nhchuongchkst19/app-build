@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { providerOf } from './tunnels.mjs';
 import { RunnerClient } from './client.mjs';
 import { sessionDispatch } from './session-config.mjs';
 
@@ -40,7 +41,7 @@ async function discover(state) {
     catch { return false; }
     const endpoint = JSON.parse(await fs.readFile(path.join(temp, 'endpoint.json'), 'utf8'));
     if (endpoint.repository !== state.repository || endpoint.runId !== state.runId || endpoint.sessionId !== state.sessionId ||
-        !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(endpoint.url)) throw Error('Endpoint identity/URL mismatch');
+        !providerOf(endpoint.url)) throw Error('Endpoint identity/URL mismatch');
     if (state.runAttempt && state.runAttempt !== endpoint.runAttempt) throw Error('Runner was replaced by a new run attempt; start a fresh session instead of replaying commands');
     Object.assign(state, endpoint); await save(state); return true;
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
@@ -92,6 +93,8 @@ For multiple sessions, choose a different --state FILE for each session.`); retu
   const key = options['key-file'] ? (await fs.readFile(options['key-file'], 'utf8')).trim() : process.env.RUNNER_KEY;
   if (!key) throw Error('Set RUNNER_KEY or --key-file (the existing builder KEY)');
   if (!state.url) { if (!await discover(state)) throw Error('Endpoint not ready; use refresh'); }
+  if (['upload', 'download'].includes(command)) await discover(state);
+  if (!providerOf(state.url)) throw Error('Invalid runner endpoint');
   const client = new RunnerClient(state, key, { refreshEndpoint: async () => await discover(state) ? state : null });
   async function call(method, params = {}, id = randomUUID()) {
     try { return await client.call(method, params, id); }

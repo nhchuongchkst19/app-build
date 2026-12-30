@@ -15,7 +15,7 @@ export class RunnerClient extends EventEmitter {
     if (this.connecting) return this.connecting;
     this.connecting = new Promise((resolve, reject) => {
       const url = new URL('/control', this.endpoint.url); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${this.token}` }, handshakeTimeout: 15000, maxPayload: 2 * 1024 * 1024 });
+      const ws = new WebSocket(url, { headers: this.headers(), handshakeTimeout: 15000, maxPayload: 2 * 1024 * 1024 });
       this.ws = ws;
       ws.on('message', data => {
         const msg = JSON.parse(data);
@@ -48,7 +48,7 @@ export class RunnerClient extends EventEmitter {
           });
         });
       } catch (error) {
-        if (attempt === this.maxAttempts - 1 || !/disconnected|timeout|timed out|socket hang up|ECONN|ENOTFOUND|EAI_AGAIN|Unexpected server response: (502|503|530)/i.test(error.message)) throw error;
+        if (attempt === this.maxAttempts - 1 || !/disconnected|timeout|timed out|socket hang up|ECONN|ENOTFOUND|EAI_AGAIN|Unexpected server response: (404|410|429|5\d\d)/i.test(error.message)) throw error;
         this.ws?.terminate();
         await new Promise(r => setTimeout(r, Math.min(this.retryMaxMs, this.retryBaseMs * 2 ** attempt)));
         if (this.refreshEndpoint) {
@@ -80,7 +80,7 @@ export class RunnerClient extends EventEmitter {
     }
     throw Error('Client wait timeout; remote process may still be running');
   }
-  headers() { return { Authorization: `Bearer ${this.token}` }; }
+  headers() { return { 'X-Pinggy-No-Screen': 'true', Authorization: `Bearer ${this.token}` }; }
   fileUrl(remotePath) { const url = new URL('/files', this.endpoint.url); url.searchParams.set('path', remotePath); return url; }
   close() { this.ws?.close(); }
 }

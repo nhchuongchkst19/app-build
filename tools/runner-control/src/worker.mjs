@@ -24,7 +24,7 @@ function integer(v, fallback, min, max) {
   if (!Number.isInteger(n) || n < min || n > max) throw Error(`Expected integer ${min}..${max}`);
   return n;
 }
-export async function createWorker({ token, identity, workspace, stateDir, port = 0, idleMs = 900000, maxMs = 7200000, onFinish = () => {} }) {
+export async function createWorker({ token, probeToken, identity, workspace, stateDir, port = 0, idleMs = 900000, maxMs = 7200000, onFinish = () => {} }) {
   workspace = path.resolve(workspace);
   await fsp.mkdir(stateDir, { recursive: true, mode: 0o700 });
   const clients = new Set(), processes = new Map(), requests = new Map(), events = [];
@@ -275,6 +275,14 @@ export async function createWorker({ token, identity, workspace, stateDir, port 
   server.requestTimeout = 300000;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_RPC, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
+    // Transport checks never enter RPC dispatch or reset the idle deadline.
+    if (!finishing && req.url === '/control' && probeToken && authorized(req.headers.authorization, probeToken)) {
+      wss.handleUpgrade(req, socket, head, ws => {
+        ws.on('error', () => {});
+        ws.close(1000);
+      });
+      return;
+    }
     if (req.url !== '/control' || !authorized(req.headers.authorization, token) || finishing) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return;
     }

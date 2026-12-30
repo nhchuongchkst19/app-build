@@ -6,7 +6,13 @@ $bin = Join-Path $env:RUNNER_TEMP 'runner-tools'
 $target = Join-Path $bin 'cloudflared.exe'
 
 New-Item -ItemType Directory -Force -Path $bin, $env:SESSION_STATE_DIR, (Join-Path $env:GITHUB_WORKSPACE 'results') | Out-Null
-Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/download/$release/$asset" -OutFile $target
+try {
+  Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/download/$release/$asset" -OutFile $target -TimeoutSec 60
+} catch {
+  Write-Host '::warning::cloudflared download unavailable, using Pinggy'
+  'RUNNER_SKIP_CLOUDFLARE=1' | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+  return
+}
 $actual = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
 if ($actual -ne $digest) { throw "cloudflared checksum mismatch: $actual" }
 $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
